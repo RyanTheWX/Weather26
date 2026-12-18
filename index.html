@@ -3,109 +3,342 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Weather26 - Live Radar & Alerts</title>
+  <title>Weather26 - Pro Radar</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body, html { width: 100%; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; overflow: hidden; }
+    body, html {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a; color: #f8fafc;
+    }
     #map { width: 100vw; height: 100vh; background: #0f172a; }
 
-    /* Top Title Bar */
+    /* Floating Panels */
+    .glass {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Top Bar */
     .top-bar {
       position: absolute; top: 12px; left: 12px; z-index: 1000;
-      background: rgba(15, 23, 42, 0.85); color: #f8fafc;
-      padding: 10px 16px; border-radius: 12px;
-      backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.12);
+      padding: 10px 14px; border-radius: 12px;
       display: flex; align-items: center; gap: 10px;
     }
     .top-bar h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.3px; }
     .status-dot { width: 8px; height: 8px; background: #22c55e; border-radius: 50%; }
 
-    /* Bottom Touch-Friendly Controls */
+    /* Top Right Quick Buttons */
+    .top-actions {
+      position: absolute; top: 12px; right: 12px; z-index: 1000;
+      display: flex; gap: 8px;
+    }
+    .icon-btn {
+      min-height: 44px; padding: 0 14px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.14); color: #f8fafc;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .icon-btn:active { transform: scale(0.97); }
+
+    /* Bottom Radar Controls */
     .controls {
-      position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
-      z-index: 1000; width: 92%; max-width: 520px;
-      background: rgba(15, 23, 42, 0.88); color: #f8fafc;
+      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+      z-index: 1000; width: 94%; max-width: 580px;
       padding: 12px 16px; border-radius: 16px;
-      backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.15);
       display: flex; flex-direction: column; gap: 10px;
     }
-    .control-row { display: flex; align-items: center; gap: 12px; }
-    button {
+    .control-row { display: flex; align-items: center; gap: 10px; }
+    .btn {
       background: #3b82f6; color: white; border: none; border-radius: 10px;
-      padding: 10px 16px; font-size: 14px; font-weight: 600; min-height: 44px;
-      cursor: pointer; touch-action: manipulation;
+      padding: 10px 14px; font-size: 14px; font-weight: 600; min-height: 44px;
+      cursor: pointer; touch-action: manipulation; white-space: nowrap;
     }
-    button:active { background: #2563eb; }
-    #toggle-alerts { background: #475569; }
-    #toggle-alerts.active { background: #ef4444; }
+    .btn:active { background: #2563eb; }
+    .btn.secondary { background: #475569; }
+    .btn.danger { background: #ef4444; }
     input[type="range"] { flex: 1; height: 6px; accent-color: #3b82f6; }
     #timestamp { font-size: 13px; color: #cbd5e1; text-align: center; font-variant-numeric: tabular-nums; }
+
+    /* Slide-out Settings / Menu Drawer */
+    .drawer {
+      position: absolute; top: 0; right: -340px; width: 320px; max-width: 88vw; height: 100%;
+      z-index: 2000; padding: 18px; overflow-y: auto;
+      transition: right 0.25s ease;
+      display: flex; flex-direction: column; gap: 18px;
+    }
+    .drawer.open { right: 0; }
+    .drawer-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+    .drawer-header h2 { font-size: 18px; font-weight: 700; }
+    .setting-group { display: flex; flex-direction: column; gap: 8px; }
+    .setting-group label { font-size: 13px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+    select, .drawer input[type="range"] {
+      width: 100%; background: #1e293b; color: #f8fafc;
+      border: 1px solid rgba(255,255,255,0.15); border-radius: 10px;
+      padding: 10px; font-size: 14px; min-height: 44px;
+    }
+    .toggle-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 0; font-size: 14px;
+    }
+    .toggle-row input[type="checkbox"] {
+      width: 22px; height: 22px; accent-color: #3b82f6;
+    }
+    .range-label {
+      display: flex; justify-content: space-between; font-size: 13px; color: #cbd5e1;
+    }
+    .radar-marker {
+      background: #38bdf8; color: #0f172a; border: 2px solid white;
+      border-radius: 50%; width: 14px; height: 14px;
+      box-shadow: 0 0 8px rgba(56,189,248,0.9);
+    }
   </style>
 </head>
 <body>
 
-  <div class="top-bar">
+  <!-- Top Left Title -->
+  <div class="top-bar glass">
     <div class="status-dot"></div>
-    <h1>Weather26</h1>
+    <div>
+      <h1>Weather26</h1>
+      <div id="active-site-label" style="font-size: 11px; color: #94a3b8;">Composite US Radar</div>
+    </div>
   </div>
 
+  <!-- Top Right Quick Actions -->
+  <div class="top-actions">
+    <button class="icon-btn glass" id="open-settings">⚙️ Settings & Layers</button>
+  </div>
+
+  <!-- Main Map -->
   <div id="map"></div>
 
-  <div class="controls">
+  <!-- Bottom Playback Controls -->
+  <div class="controls glass">
     <div id="timestamp">Loading radar...</div>
     <div class="control-row">
-      <button id="play-btn">Play</button>
+      <button class="btn" id="play-btn">Play</button>
       <input type="range" id="time-slider" min="0" max="0" value="0" />
-      <button id="toggle-alerts" class="active">Alerts</button>
+      <button class="btn danger" id="toggle-alerts-quick">Alerts</button>
+    </div>
+  </div>
+
+  <!-- Settings & Customization Drawer -->
+  <div class="drawer glass" id="settings-drawer">
+    <div class="drawer-header">
+      <h2>Settings & Layers</h2>
+      <button class="btn secondary" id="close-settings" style="padding: 6px 12px; min-height: 36px;">Done</button>
+    </div>
+
+    <!-- Radar Site Picker -->
+    <div class="setting-group">
+      <label for="radar-site-select">Radar Site Picker (NEXRAD)</label>
+      <select id="radar-site-select">
+        <option value="COMPOSITE">US Composite (Zoom Out)</option>
+      </select>
+    </div>
+
+    <!-- Color Table Picker -->
+    <div class="setting-group">
+      <label for="color-table-select">Radar Color Table</label>
+      <select id="color-table-select">
+        <option value="2">Universal Blue (Default)</option>
+        <option value="3">TITAN (High Contrast Storm)</option>
+        <option value="4">The Weather Channel (Classic)</option>
+        <option value="6">NEXRAD Level III (Pro)</option>
+        <option value="7">RAINBOW @ SELEX-SI</option>
+        <option value="8">Dark Sky</option>
+        <option value="1">Original</option>
+        <option value="0">Black & White</option>
+      </select>
+    </div>
+
+    <!-- Basemap Style -->
+    <div class="setting-group">
+      <label for="basemap-select">Map Style</label>
+      <select id="basemap-select">
+        <option value="dark">Dark Matter (Default)</option>
+        <option value="light">Positron (Light)</option>
+        <option value="streets">OpenStreetMap (Streets)</option>
+        <option value="satellite">Satellite (Esri Imagery)</option>
+      </select>
+    </div>
+
+    <!-- Radar Opacity -->
+    <div class="setting-group">
+      <div class="range-label">
+        <span>Radar Opacity</span>
+        <span id="opacity-val">65%</span>
+      </div>
+      <input type="range" id="opacity-slider" min="15" max="100" value="65" />
+    </div>
+
+    <!-- Animation Speed -->
+    <div class="setting-group">
+      <div class="range-label">
+        <span>Animation Speed</span>
+        <span id="speed-val">600 ms</span>
+      </div>
+      <input type="range" id="speed-slider" min="150" max="1200" step="50" value="600" />
+    </div>
+
+    <!-- Toggles -->
+    <div class="setting-group">
+      <label>Overlays & Options</label>
+      <div class="toggle-row">
+        <span>Smooth Radar Tiles</span>
+        <input type="checkbox" id="smooth-toggle" checked />
+      </div>
+      <div class="toggle-row">
+        <span>Show NWS Alerts</span>
+        <input type="checkbox" id="alerts-toggle" checked />
+      </div>
+      <div class="toggle-row">
+        <span>Show Radar Site Pins</span>
+        <input type="checkbox" id="pins-toggle" checked />
+      </div>
+      <div class="toggle-row">
+        <span>Auto-Refresh (Every 5 min)</span>
+        <input type="checkbox" id="refresh-toggle" checked />
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <button class="btn secondary" id="refresh-now-btn" style="width:100%;">↻ Refresh Radar & Alerts Now</button>
     </div>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    // 1. Initialize dark map centered on US
-    const map = L.map('map', { zoomControl: false }).setView([38.25, -85.75], 6);
-    L.control.zoom({ position: 'topright' }).addTo(map);
+    // --- App State ---
+    let currentColorScheme = 2;
+    let smoothData = 1;
+    let radarOpacity = 0.65;
+    let animationSpeed = 600;
+    let alertsVisible = true;
+    let pinsVisible = true;
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap & CARTO',
-      maxZoom: 18
-    }).addTo(map);
-
-    // 2. Live RainViewer Radar Loop
     let radarLayers = [];
     let radarFrames = [];
+    let radarHost = '';
     let currentFrame = 0;
     let isPlaying = false;
     let playInterval = null;
+    let autoRefreshTimer = null;
 
+    // --- 1. Initialize Map ---
+    const map = L.map('map', { zoomControl: false }).setView([38.25, -85.75], 6);
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+    const basemaps = {
+      dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; OSM & CARTO', maxZoom: 18 }),
+      light: L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; OSM & CARTO', maxZoom: 18 }),
+      streets: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 18 }),
+      satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri', maxZoom: 18 })
+    };
+    let activeBasemap = basemaps.dark.addTo(map);
+
+    // --- 2. NEXRAD Radar Sites List ---
+    const radarSites = [
+      { id: 'KLVX', name: 'Louisville, KY', lat: 37.9753, lon: -85.9439 },
+      { id: 'KIND', name: 'Indianapolis, IN', lat: 39.7075, lon: -86.2803 },
+      { id: 'KILN', name: 'Cincinnati / Wilmington, OH', lat: 39.4203, lon: -83.8217 },
+      { id: 'KOHX', name: 'Nashville, TN', lat: 36.2472, lon: -86.5625 },
+      { id: 'KHPX', name: 'Fort Campbell, KY', lat: 36.7369, lon: -87.2850 },
+      { id: 'KPAH', name: 'Paducah, KY', lat: 37.0683, lon: -88.7719 },
+      { id: 'KJKL', name: 'Jackson, KY', lat: 37.5908, lon: -83.3131 },
+      { id: 'KVWX', name: 'Evansville, IN', lat: 38.2603, lon: -87.7244 },
+      { id: 'KLSX', name: 'St. Louis, MO', lat: 38.6989, lon: -90.6828 },
+      { id: 'KLOT', name: 'Chicago, IL', lat: 41.6044, lon: -88.0847 },
+      { id: 'KFFC', name: 'Atlanta, GA', lat: 33.3636, lon: -84.5658 },
+      { id: 'KBMX', name: 'Birmingham, AL', lat: 33.1722, lon: -86.7697 },
+      { id: 'KHTX', name: 'Huntsville, AL', lat: 34.9306, lon: -86.0836 },
+      { id: 'KNQA', name: 'Memphis, TN', lat: 35.3447, lon: -89.8733 },
+      { id: 'KTLX', name: 'Oklahoma City, OK', lat: 35.3333, lon: -97.2778 },
+      { id: 'KFWS', name: 'Dallas / Fort Worth, TX', lat: 32.5731, lon: -97.3031 },
+      { id: 'KMUX', name: 'San Francisco, CA', lat: 37.1553, lon: -121.8983 },
+      { id: 'KOKX', name: 'New York City, NY', lat: 40.8656, lon: -72.8639 },
+      { id: 'KAMX', name: 'Miami, FL', lat: 25.6111, lon: -80.4128 }
+    ];
+
+    const siteSelect = document.getElementById('radar-site-select');
+    const siteLabel = document.getElementById('active-site-label');
+    const pinsLayer = L.layerGroup().addTo(map);
+
+    radarSites.forEach(site => {
+      // Populate dropdown
+      const opt = document.createElement('option');
+      opt.value = site.id;
+      opt.textContent = `${site.id} — ${site.name}`;
+      siteSelect.appendChild(opt);
+
+      // Add clickable map pin
+      const marker = L.marker([site.lat, site.lon], {
+        icon: L.divIcon({ className: 'radar-marker', iconSize: [14, 14] })
+      }).bindTooltip(`${site.id}: ${site.name}`, { direction: 'top' });
+
+      marker.on('click', () => selectSite(site.id));
+      marker.addTo(pinsLayer);
+    });
+
+    function selectSite(siteId) {
+      siteSelect.value = siteId;
+      if (siteId === 'COMPOSITE') {
+        siteLabel.textContent = 'Composite US Radar';
+        map.flyTo([38.25, -85.75], 5);
+        return;
+      }
+      const site = radarSites.find(s => s.id === siteId);
+      if (site) {
+        siteLabel.textContent = `Site: ${site.id} (${site.name})`;
+        map.flyTo([site.lat, site.lon], 8);
+      }
+    }
+
+    siteSelect.addEventListener('change', (e) => selectSite(e.target.value));
+
+    // --- 3. Live RainViewer Radar ---
     const slider = document.getElementById('time-slider');
     const playBtn = document.getElementById('play-btn');
     const timestampEl = document.getElementById('timestamp');
 
+    function rebuildRadarLayers() {
+      radarLayers.forEach(l => map.removeLayer(l));
+      radarLayers = radarFrames.map(frame => {
+        return L.tileLayer(
+          `${radarHost}${frame.path}/256/{z}/{x}/{y}/${currentColorScheme}/${smoothData}_1.png`,
+          { opacity: 0, zIndex: 10 }
+        ).addTo(map);
+      });
+      if (radarFrames.length > 0) {
+        slider.max = radarFrames.length - 1;
+        showFrame(currentFrame < radarFrames.length ? currentFrame : radarFrames.length - 1);
+      }
+    }
+
     async function loadRadar() {
       try {
+        timestampEl.textContent = 'Updating radar...';
         const res = await fetch('https://api.rainviewer.com/public/weather-maps.json');
         const data = await res.json();
+        radarHost = data.host;
         radarFrames = data.radar.past;
-
-        radarLayers.forEach(l => map.removeLayer(l));
-        radarLayers = radarFrames.map(frame => {
-          return L.tileLayer(`${data.host}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`, {
-            opacity: 0,
-            zIndex: 10
-          }).addTo(map);
-        });
-
-        slider.max = radarFrames.length - 1;
-        showFrame(radarFrames.length - 1);
+        currentFrame = radarFrames.length - 1;
+        rebuildRadarLayers();
       } catch (err) {
         timestampEl.textContent = 'Radar unavailable';
       }
     }
 
     function showFrame(index) {
-      radarLayers.forEach((layer, i) => layer.setOpacity(i === index ? 0.65 : 0));
+      radarLayers.forEach((layer, i) => layer.setOpacity(i === index ? radarOpacity : 0));
       currentFrame = index;
       slider.value = index;
       if (radarFrames[index]) {
@@ -114,10 +347,16 @@
       }
     }
 
-    slider.addEventListener('input', (e) => {
-      stopPlayback();
-      showFrame(parseInt(e.target.value, 10));
-    });
+    function startPlayback() {
+      clearInterval(playInterval);
+      isPlaying = true;
+      playBtn.textContent = 'Pause';
+      playInterval = setInterval(() => {
+        if (radarFrames.length > 0) {
+          showFrame((currentFrame + 1) % radarFrames.length);
+        }
+      }, animationSpeed);
+    }
 
     function stopPlayback() {
       isPlaying = false;
@@ -125,28 +364,23 @@
       clearInterval(playInterval);
     }
 
-    playBtn.addEventListener('click', () => {
-      if (isPlaying) {
-        stopPlayback();
-      } else {
-        isPlaying = true;
-        playBtn.textContent = 'Pause';
-        playInterval = setInterval(() => {
-          showFrame((currentFrame + 1) % radarFrames.length);
-        }, 600);
-      }
+    playBtn.addEventListener('click', () => (isPlaying ? stopPlayback() : startPlayback()));
+    slider.addEventListener('input', (e) => {
+      stopPlayback();
+      showFrame(parseInt(e.target.value, 10));
     });
 
-    // 3. NWS Severe Weather Alerts Overlay
-    let alertsLayer = L.layerGroup().addTo(map);
-    let alertsVisible = true;
-    const alertsBtn = document.getElementById('toggle-alerts');
+    // --- 4. NWS Alerts Overlay ---
+    const alertsLayer = L.layerGroup().addTo(map);
+    const quickAlertsBtn = document.getElementById('toggle-alerts-quick');
+    const alertsToggle = document.getElementById('alerts-toggle');
 
     function getAlertColor(event) {
       const e = event.toLowerCase();
       if (e.includes('tornado warning')) return '#ef4444';
       if (e.includes('severe thunderstorm warning')) return '#f97316';
       if (e.includes('flash flood warning')) return '#22c55e';
+      if (e.includes('winter storm')) return '#e879f9';
       if (e.includes('watch')) return '#eab308';
       return '#38bdf8';
     }
@@ -156,7 +390,6 @@
         const res = await fetch('https://api.weather.gov/alerts/active?status=actual');
         const data = await res.json();
         alertsLayer.clearLayers();
-
         L.geoJSON(data, {
           filter: feature => feature.geometry !== null,
           style: feature => {
@@ -166,31 +399,89 @@
           onEachFeature: (feature, layer) => {
             const p = feature.properties;
             layer.bindPopup(`
-              <div style="font-size:13px; max-width:240px;">
+              <div style="font-size:13px; max-width:240px; color:#0f172a;">
                 <strong>${p.event}</strong><br/>
-                <span style="color:#555;">${p.areaDesc}</span><br/><br/>
+                <span style="color:#475569;">${p.areaDesc}</span><br/><br/>
                 ${p.headline || ''}
               </div>
             `);
           }
         }).addTo(alertsLayer);
       } catch (err) {
-        console.log('Alerts fetch error:', err);
+        console.log('Alerts error:', err);
       }
     }
 
-    alertsBtn.addEventListener('click', () => {
-      alertsVisible = !alertsVisible;
-      alertsBtn.classList.toggle('active', alertsVisible);
-      if (alertsVisible) {
-        alertsLayer.addTo(map);
-      } else {
-        map.removeLayer(alertsLayer);
-      }
+    function setAlertsVisibility(visible) {
+      alertsVisible = visible;
+      alertsToggle.checked = visible;
+      quickAlertsBtn.classList.toggle('danger', visible);
+      quickAlertsBtn.classList.toggle('secondary', !visible);
+      if (visible) alertsLayer.addTo(map);
+      else map.removeLayer(alertsLayer);
+    }
+
+    quickAlertsBtn.addEventListener('click', () => setAlertsVisibility(!alertsVisible));
+    alertsToggle.addEventListener('change', (e) => setAlertsVisibility(e.target.checked));
+
+    // --- 5. Settings Drawer Listeners ---
+    const drawer = document.getElementById('settings-drawer');
+    document.getElementById('open-settings').addEventListener('click', () => drawer.classList.add('open'));
+    document.getElementById('close-settings').addEventListener('click', () => drawer.classList.remove('open'));
+
+    document.getElementById('color-table-select').addEventListener('change', (e) => {
+      currentColorScheme = parseInt(e.target.value, 10);
+      rebuildRadarLayers();
     });
 
+    document.getElementById('basemap-select').addEventListener('change', (e) => {
+      map.removeLayer(activeBasemap);
+      activeBasemap = basemaps[e.target.value].addTo(map);
+    });
+
+    document.getElementById('opacity-slider').addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10);
+      document.getElementById('opacity-val').textContent = `${val}%`;
+      radarOpacity = val / 100;
+      showFrame(currentFrame);
+    });
+
+    document.getElementById('speed-slider').addEventListener('input', (e) => {
+      animationSpeed = parseInt(e.target.value, 10);
+      document.getElementById('speed-val').textContent = `${animationSpeed} ms`;
+      if (isPlaying) startPlayback();
+    });
+
+    document.getElementById('smooth-toggle').addEventListener('change', (e) => {
+      smoothData = e.target.checked ? 1 : 0;
+      rebuildRadarLayers();
+    });
+
+    document.getElementById('pins-toggle').addEventListener('change', (e) => {
+      pinsVisible = e.target.checked;
+      if (pinsVisible) pinsLayer.addTo(map);
+      else map.removeLayer(pinsLayer);
+    });
+
+    function setupAutoRefresh(enabled) {
+      clearInterval(autoRefreshTimer);
+      if (enabled) {
+        autoRefreshTimer = setInterval(() => {
+          loadRadar();
+          loadAlerts();
+        }, 300000); // 5 minutes
+      }
+    }
+    document.getElementById('refresh-toggle').addEventListener('change', (e) => setupAutoRefresh(e.target.checked));
+    document.getElementById('refresh-now-btn').addEventListener('click', () => {
+      loadRadar();
+      loadAlerts();
+    });
+
+    // Initial Load
     loadRadar();
     loadAlerts();
+    setupAutoRefresh(true);
   </script>
 </body>
 </html>
